@@ -8,17 +8,17 @@
         name: lbtw.cid_utils.commons
         tasks_from: "download_deploy.yml"
       vars:
-        gd_image_filename: "{{ fec_ap_artifactid }}-{{ fec_ap_version }}.zip"
-        gd_image_url: "{{ gv_repo_url }}/com/line/bank/{{ fec_ap_artifactid }}/{{ fec_ap_version }}/{{ gd_image_filename }}"
-        gd_image_path: "{{ fec_ap_dir }}/{{ gd_image_filename }}"
-        gd_image_dest_path: "{{ fec_ap_dir }}"
-      when: fec_ap_installation[host_name]|default(false)|bool == true
+        gd_image_filename: "{{ edda_ap_artifactid }}-{{ edda_ap_version }}.zip"
+        gd_image_url: "{{ gv_repo_url }}/com/line/bank/{{ edda_ap_artifactid }}/{{ edda_ap_version }}/{{ gd_image_filename }}"
+        gd_image_path: "{{ edda_ap_dir }}/{{ gd_image_filename }}"
+        gd_image_dest_path: "{{ edda_ap_dir }}"
+      when: edda_ap_installation[host_name]|default(false)|bool == true
 
     - name: "Remove golden image zip"
       file:
-        path: "{{ fec_ap_dir }}/{{ fec_ap_artifactid }}-{{ fec_ap_version }}.zip"
+        path: "{{ edda_ap_dir }}/{{ edda_ap_artifactid }}-{{ edda_ap_version }}.zip"
         state: absent
-      when: fec_ap_installation[host_name]|default(false)|bool == true
+      when: edda_ap_installation[host_name]|default(false)|bool == true
 
     - name: Change owner of fec-edda & fec-edda-web
       file:

@@ -1,15 +1,21 @@
 #!/usr/bin/env bash
 ################################################################################
-# FEC EDDA Batch 啟動腳本
+# FEC EDDA API 啟動腳本
 #
-# 用途：啟動 fec-edda-batch 排程服務
+# 用途：啟動 fec-edda-api 應用程式（UI API、管理功能）
+# 預設 Port: 18643
+#
+# 注意：交易 API 與 SOAP WebService 請使用 start-txn.sh (Port: 18443)
+#
 # 使用方式：
-#   ./start-batch.sh          # 部署主機（環境由機密檔 DEPLOY_ENV 決定：stg|uat|prd|dr）
+#   ./start-api.sh          # 部署主機（環境由機密檔 DEPLOY_ENV 決定：stg|uat|prd|dr）
 #   本機開發請改用 IDEA（讀取 ~/.fec-edda/local-dev.properties），不經本腳本
 #
 # 前置條件：
 #   1. JDK 21 已安裝並可用
-#   2. 應用程式 JAR 檔案已準備好
+#   2. 憑證檔案已部署到指定目錄
+#   3. 憑證檔案權限設定正確（600/400，群組共用時可 640/440/660；other 不可有權限）
+#   4. 應用程式 JAR 檔案已準備好
 ################################################################################
 
 set -euo pipefail
@@ -19,14 +25,13 @@ set -euo pipefail
 # ============================================================================
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
-RUN_BASE="{{ fec_edda_dir }}"
-PID_FILE="${RUN_BASE}/fec-edda-batch.pid"
+RUN_BASE="{{ edda_dir }}"
+PID_FILE="${RUN_BASE}/fec-edda-api.pid"
 
 # JDK 路徑搜尋列表
 JDK_PATHS=(
     "${JAVA_HOME:-}"
-    "{{ fec_edda_dir }}/jdk/java-21-openjdk-21.0.9.0.10-1.portable.jdk.x86_64"
+    "{{ edda_dir }}/jdk/java-21-openjdk-21.0.9.0.10-1.portable.jdk.x86_64"
     "/usr/lib/jvm/java-21-openjdk"
     "/Library/Java/JavaVirtualMachines/jdk-21.jdk/Contents/Home"
 )
@@ -37,12 +42,14 @@ JDK_PATHS=(
 
 find_jdk() {
     echo "正在搜尋 JDK 21..."
+
     for JDK_PATH in "${JDK_PATHS[@]}"; do
         if [ -n "${JDK_PATH}" ] && [ -x "${JDK_PATH}/bin/java" ]; then
             JAVA_VERSION=$("${JDK_PATH}/bin/java" -version 2>&1 | awk -F '"' '/version/ {print $2}' | cut -d'.' -f1)
             if [ "${JAVA_VERSION}" = "21" ]; then
                 JAVA_CMD="${JDK_PATH}/bin/java"
                 echo "找到 JDK 21: ${JDK_PATH}"
+                echo "Java 版本: $(${JAVA_CMD} -version 2>&1 | head -n 1)"
                 return 0
             fi
         fi
@@ -53,11 +60,20 @@ find_jdk() {
         if [ "${JAVA_VERSION}" = "21" ]; then
             JAVA_CMD="java"
             echo "使用系統 Java: $(which java)"
+            echo "Java 版本: $(${JAVA_CMD} -version 2>&1 | head -n 1)"
             return 0
         fi
     fi
 
+    echo ""
     echo "錯誤: 找不到 JDK 21"
+    echo ""
+    echo "請安裝 JDK 21 或設定 JAVA_HOME 環境變數"
+    echo "已搜尋的路徑："
+    for path in "${JDK_PATHS[@]}"; do
+        [ -n "${path}" ] && echo "  - ${path}"
+    done
+    echo ""
     exit 1
 }
 
@@ -80,10 +96,30 @@ EOF
 check_file() {
     local file=$1
     local description=$2
+
     if [[ ! -f "$file" ]]; then
         echo "錯誤: ${description} 不存在: ${file}"
         exit 1
     fi
+
+    if [[ ! -r "$file" ]]; then
+        echo "錯誤: ${description} 無法讀取: ${file}"
+        echo "請檢查檔案權限: ls -l ${file}"
+        exit 1
+    fi
+
+    echo "檢查通過: ${description}"
+}
+
+check_directory() {
+    local dir=$1
+    local description=$2
+
+    if [[ ! -d "$dir" ]]; then
+        echo "錯誤: ${description} 不存在: ${dir}"
+        exit 1
+    fi
+
     echo "檢查通過: ${description}"
 }
 
@@ -92,7 +128,7 @@ check_already_running() {
         local pid
         pid=$(cat "${PID_FILE}")
         if kill -0 "${pid}" 2>/dev/null; then
-            echo "錯誤: fec-edda-batch 已在執行中 (PID: ${pid})，請先執行 stop-batch.sh 停止服務"
+            echo "錯誤: fec-edda-api 已在執行中 (PID: ${pid})，請先執行 stop-api.sh 停止服務"
             exit 1
         else
             echo "警告: 發現過期的 PID 檔案 (PID: ${pid} 已不存在)，清除後繼續啟動"
@@ -115,7 +151,7 @@ ARG_ENV="${1:-}"
 # 每台主機只放單一環境的機密檔；dev／本機開發不需要此檔
 # ============================================================================
 
-SECRETS_DIR="{{ fec_edda_dir }}/config"
+SECRETS_DIR="{{ edda_dir }}/config"
 
 # 偵測舊版命名，要求改名（避免靜默忽略造成誤判）
 if [[ -f "${SECRETS_DIR}/fec-edda-secrets.env" ]]; then
@@ -179,7 +215,7 @@ ENVIRONMENT="${DEPLOY_ENV}"
 
 case $ENVIRONMENT in
     stg|uat|prd|dr)
-        echo "啟動 Batch 環境: ${ENVIRONMENT}"
+        echo "啟動環境: ${ENVIRONMENT}"
         ;;
     *)
         echo "錯誤: 不支援的環境名稱: ${ENVIRONMENT}（機密檔 DEPLOY_ENV 設定錯誤）"
@@ -193,21 +229,54 @@ esac
 
 case $ENVIRONMENT in
     {{ gv_env_name }})
+{% if edda_api_config.swagger_enabled | default(false) | bool %}
+        # Swagger UI 啟用（僅預生產環境）
+        export SWAGGER_ENABLED="true"
+
+{% endif %}
         # LOG_PATH
-        export LOG_PATH="{{ fec_edda_log_dir }}"
+        export LOG_PATH="{{ edda_log_dir }}"
+
+        # JWT（由機密檔 fec-edda-secrets.<env>.env 提供）
+        export JWT_SECRET="${{ '{' ~ edda_secret_prefix }}_JWT_SECRET}"
+
+        # 憑證基礎路徑
+        CERT_BASE_DIR="{{ edda_api_config.cert_base_dir }}"
 
         # DB（由機密檔 fec-edda-secrets.<env>.env 提供）
-        export JASYPT_PASSWORD="${{ '{' ~ fec_secret_prefix }}_JASYPT_PASSWORD}"
-        export DB_URL="${{ '{' ~ fec_secret_prefix }}_DB_URL}"
-        export DB_PASS="${{ '{' ~ fec_secret_prefix }}_DB_PASS}"
+        export JASYPT_PASSWORD="${{ '{' ~ edda_secret_prefix }}_JASYPT_PASSWORD}"
+        export DB_URL="${{ '{' ~ edda_secret_prefix }}_DB_URL}"
+        export DB_PASS="${{ '{' ~ edda_secret_prefix }}_DB_PASS}"
         export DB_NAME="{{ common_config.db_name }}"
 
-        # Batch 設定
-        export BATCH_SERVER_PORT={{ fec_edda_batch_port }}
-        export BATCH_INSTANCE_ID="{{ fec_edda_batch_config.instance_id[host_name] }}"
+        # SSL 憑證設定
+        export SSL_ENABLED=true
+
+        # 是否啟用 SSO 登入（true = 僅 SSO，false = 僅帳密登入）
+        export LINE_SSO_ENABLED={{ edda_api_config.line_sso_enabled | bool | lower }}
+{% if edda_api_config.line_sso_cas_server_url_prefix | default('') | length > 0 %}
+
+        # 正式環境 CAS SSO 伺服器（對應 application.yml 註解之 PRD URL；
+        # 未設定時 yml 預設值為測試環境 SSO，正式環境必須由此覆蓋）
+        export LINE_SSO_CAS_SERVER_URL_PREFIX="{{ edda_api_config.line_sso_cas_server_url_prefix }}"
+{% endif %}
+
+        # SERVER SSL（REST API HTTPS）
+        export SSL_KEYSTORE_PATH="${CERT_BASE_DIR}/{{ edda_api_config.ssl_keystore_file }}"
+        export SSL_KEYSTORE_PASSWORD="${{ '{' ~ edda_secret_prefix }}_KEYSTORE_PASSWORD}"
+
+        # 系統通知發送委派交易端（api → txn 內部 HTTPS 呼叫）
+        # base-url 指向 txn（同機或內部主機）；信任庫沿用本行憑證以驗證 txn 伺服器憑證
+        export FEC_TXN_BASE_URL="{{ edda_api_config.txn_base_url }}"
+        # 純檔案路徑，由 TxnClientConfig 以 FileSystemResource 載入
+        export FEC_TXN_TRUST_STORE="${SSL_KEYSTORE_PATH}"
+        export FEC_TXN_TRUST_STORE_PASSWORD="${{ '{' ~ edda_secret_prefix }}_KEYSTORE_PASSWORD}"
+
+        # i18n 訊息檔案（外部路徑，支援不重啟 reload）
+        export FEC_I18N_PATH="file:{{ edda_dir }}/config/i18n/messages"
 
         # LB 健康檢查開關檔（存在時 /actuator/health 回 OUT_OF_SERVICE，由 healthcheck.sh 切換）
-        export FEC_HC_DISABLED_FILE="{{ fec_edda_batch_hc_file }}"
+        export FEC_HC_DISABLED_FILE="{{ edda_api_hc_file }}"
 
         # 日誌等級
         # 框架套件；需除錯時單獨指定，如 LOGGING_LEVEL_ORG_APACHE_CAMEL=DEBUG
@@ -217,11 +286,17 @@ case $ENVIRONMENT in
         # 環形緩衝每執行緒保留筆數
         export LOG_BUFFER_MAX_EVENTS={{ common_config.log_buffer_max_events }}
 
-        # STDOUT 寫入 nohup batch.log，停用 logback STDOUT 避免重複
+        # STDOUT 寫入 nohup api.log，停用 logback STDOUT 避免重複
         export LOG_STDOUT_LEVEL=OFF
 
-        APP_JAR="$(ls {{ fec_edda_dir }}/lib/bs011.fec.edda.batch*.jar 2>/dev/null | head -n 1)"
-        JVM_OPTS="{{ fec_edda_batch_config.jvm_opts }}"
+        # 伺服器 Port
+        export SERVER_PORT={{ edda_api_port }}
+
+        # 應用程式 JAR 檔案
+        APP_JAR="$(ls {{ edda_dir }}/lib/bs011.fec.edda.api*.jar 2>/dev/null | head -n 1)"
+
+        # JVM 參數
+        JVM_OPTS="{{ edda_api_config.jvm_opts }}"
         ;;
 esac
 
@@ -231,7 +306,7 @@ esac
 
 echo ""
 echo "====================================================================="
-echo "FEC EDDA Batch 啟動前檢查 - 環境: ${ENVIRONMENT}"
+echo "FEC EDDA API 啟動前檢查 (UI API, Port: 18643) - 環境: ${ENVIRONMENT}"
 echo "====================================================================="
 echo ""
 
@@ -239,15 +314,39 @@ check_already_running
 find_jdk
 echo ""
 
-check_file "$APP_JAR" "Batch JAR 檔案"
+check_file "$APP_JAR" "應用程式 JAR 檔案"
+
+if [[ "${SSL_ENABLED:-false}" == "true" ]]; then
+    echo ""
+    echo "SSL 已啟用，檢查憑證檔案..."
+
+    check_directory "$CERT_BASE_DIR" "憑證目錄"
+    check_file "$SSL_KEYSTORE_PATH" "SSL KeyStore 檔案"
+
+    echo ""
+    echo "檢查憑證檔案權限..."
+
+    # GNU stat (Linux) 優先，失敗才退回 BSD stat (macOS)；兩者皆輸出純權限位元（如 600）
+    ssl_keystore_perms=$(stat -c "%a" "$SSL_KEYSTORE_PATH" 2>/dev/null || stat -f "%Lp" "$SSL_KEYSTORE_PATH" 2>/dev/null)
+
+    # 允許：擁有者可讀/讀寫、群組無/可讀/讀寫、其他人不可有任何權限（400/440/460/600/640/660）
+    if [[ ! "$ssl_keystore_perms" =~ ^[46][046]0$ ]]; then
+        echo "警告: SSL KeyStore 檔案權限不安全 (${ssl_keystore_perms:-無法取得})，其他人(other)不可有任何權限"
+        echo "修正指令: chmod 600 ${SSL_KEYSTORE_PATH}  # 或 640/660（群組共用時）"
+    fi
+
+    echo "憑證檔案檢查完成"
+else
+    echo "SSL 未啟用，跳過憑證檢查"
+fi
 
 # ============================================================================
-# 啟動 Batch
+# 啟動應用程式
 # ============================================================================
 
 echo ""
 echo "====================================================================="
-echo "啟動 FEC EDDA Batch"
+echo "啟動 FEC EDDA API (UI API)"
 echo "====================================================================="
 echo ""
 echo "環境: ${ENVIRONMENT}"
@@ -258,11 +357,10 @@ echo ""
 export SPRING_PROFILES_ACTIVE=$ENVIRONMENT
 
 mkdir -p "${RUN_BASE}"
-
-nohup ${JAVA_CMD} ${JVM_OPTS} -Dspring.profiles.active=${SPRING_PROFILES_ACTIVE} -jar ${APP_JAR} > "${RUN_BASE}/batch.log" 2>&1 &
+nohup ${JAVA_CMD} ${JVM_OPTS} -Dspring.profiles.active=${SPRING_PROFILES_ACTIVE} -jar ${APP_JAR} > "${RUN_BASE}/api.log" 2>&1 &
 PID=$!
 echo $PID > "${PID_FILE}"
-echo "Batch 已啟動，PID: ${PID}"
+echo "應用程式已啟動，PID: ${PID}"
 echo "PID 檔案: ${PID_FILE}"
 
 echo ""
@@ -271,6 +369,11 @@ echo "環境變數設定摘要"
 echo "====================================================================="
 echo "ENVIRONMENT: ${ENVIRONMENT}"
 echo "SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE}"
-echo "BATCH_SERVER_PORT: ${BATCH_SERVER_PORT}"
-echo "BATCH_INSTANCE_ID: ${BATCH_INSTANCE_ID}"
+echo "SERVER_PORT: ${SERVER_PORT:-預設}"
+echo ""
+echo "SSL 配置:"
+echo "  REST API SSL (server.ssl.enabled): ${SSL_ENABLED:-false}"
+if [[ "${SSL_ENABLED:-false}" == "true" ]]; then
+    echo "  REST API SSL KeyStore: ${SSL_KEYSTORE_PATH:-未設定}"
+fi
 echo "====================================================================="

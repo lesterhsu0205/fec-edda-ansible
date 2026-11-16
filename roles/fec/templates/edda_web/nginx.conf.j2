@@ -71,7 +71,7 @@ http {
             # 連線後端 TLS 設定（後端為自簽憑證，僅關閉驗證但仍走 TLS）
             # SNI 仍送 hostname 讓後端對應到 *.lbtwsys.com 憑證
             proxy_ssl_server_name on;
-            proxy_ssl_name        {{ fec_edda_web_config.proxy_ssl_name }};
+            proxy_ssl_name        {{ edda_web_config.proxy_ssl_name }};
             proxy_ssl_protocols   TLSv1.2 TLSv1.3;
             proxy_ssl_ciphers     HIGH:!aNULL:!MD5;
             proxy_ssl_verify      off;
@@ -86,7 +86,7 @@ http {
         location = /fec-edda/hc.html {
             access_log off;
             add_header Cache-Control "no-cache" always;
-            if (-f {{ fec_edda_web_hc_file }}) {
+            if (-f {{ edda_web_hc_file }}) {
                 return 404;
             }
             default_type text/plain;

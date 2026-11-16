@@ -9,7 +9,7 @@
   block:
     - name: Generate env.js
       template:
-        src: "fec_edda_web/env.js.j2"
+        src: "edda_web/env.js.j2"
         dest: "{{ target_dir }}/env.js"
         owner: "{{ webadmin.user }}"
         group: "{{ webadmin.group }}"
@@ -17,7 +17,7 @@
     
     - name: Generate nginx.conf
       template:
-        src: "fec_edda_web/nginx.conf.j2"
+        src: "edda_web/nginx.conf.j2"
         dest: "{{ nginx_conf_dir }}/nginx.conf"
         owner: "{{ webadmin.user }}"
         group: "{{ webadmin.group }}"

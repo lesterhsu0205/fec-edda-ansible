@@ -6,7 +6,7 @@
     - name: Replace scripts
       include_tasks: "base/replace_scripts.yml"
       vars:
-        target_dir: "{{ fec_scripts_dir }}"
+        target_dir: "{{ edda_scripts_dir }}"
       when: scripts_installation[host_name]|default(false)|bool == true
 
     - name: Replace {{ package }} setting
