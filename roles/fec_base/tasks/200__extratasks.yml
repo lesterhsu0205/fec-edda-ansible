@@ -1,0 +1,23 @@
+---
+
+- tags:
+  - extra-tasks
+  block:
+    - name: Register service
+      template:
+        src: "service/{{ lookup('vars', service + '_service') }}.j2"
+        dest: "/usr/lib/systemd/system/{{ lookup('vars', service + '_service') }}"
+        owner: "root"
+        group: "root"
+        mode: 0644
+      loop_control:
+        loop_var: service
+      loop: "{{ service_list }}"
+      when: lookup('vars', service + '_installation')[host_name]|default(false)|bool == true
+
+    - name: Daemon_reload services
+      systemd:
+        daemon_reload : yes
+      when: edda_ap_installation[host_name]|default(false)|bool == true
+
+  become: yes

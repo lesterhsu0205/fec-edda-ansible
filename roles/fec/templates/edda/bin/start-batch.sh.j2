@@ -20,13 +20,13 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
-RUN_BASE="{{ edda_dir }}"
+RUN_BASE="{{ edda_ln }}"
 PID_FILE="${RUN_BASE}/fec-edda-batch.pid"
 
 # JDK 路徑搜尋列表
 JDK_PATHS=(
     "${JAVA_HOME:-}"
-    "{{ edda_dir }}/jdk/java-21-openjdk-21.0.9.0.10-1.portable.jdk.x86_64"
+    "{{ edda_ln }}/jdk/java-21-openjdk-21.0.9.0.10-1.portable.jdk.x86_64"
     "/usr/lib/jvm/java-21-openjdk"
     "/Library/Java/JavaVirtualMachines/jdk-21.jdk/Contents/Home"
 )
@@ -115,7 +115,7 @@ ARG_ENV="${1:-}"
 # 每台主機只放單一環境的機密檔；dev／本機開發不需要此檔
 # ============================================================================
 
-SECRETS_DIR="{{ edda_dir }}/config"
+SECRETS_DIR="{{ edda_ln }}/config"
 
 # 偵測舊版命名，要求改名（避免靜默忽略造成誤判）
 if [[ -f "${SECRETS_DIR}/fec-edda-secrets.env" ]]; then
@@ -220,7 +220,7 @@ case $ENVIRONMENT in
         # STDOUT 寫入 nohup batch.log，停用 logback STDOUT 避免重複
         export LOG_STDOUT_LEVEL=OFF
 
-        APP_JAR="$(ls {{ edda_dir }}/lib/bs011.fec.edda.batch*.jar 2>/dev/null | head -n 1)"
+        APP_JAR="$(ls {{ edda_ln }}/lib/bs011.fec.edda.batch*.jar 2>/dev/null | head -n 1)"
         JVM_OPTS="{{ edda_batch_config.jvm_opts }}"
         ;;
 esac

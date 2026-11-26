@@ -3,33 +3,15 @@
 - tags:
   - deploy
   block:
-    - name: Download and deploy golden image
+    - name: Deploy
       include_role:
         name: lbtw.cid_utils.commons
         tasks_from: "download_deploy.yml"
       vars:
-        gd_image_filename: "{{ edda_ap_artifactid }}-{{ edda_ap_version }}.zip"
+        gd_image_filename: "{{ edda_ap_artifactid }}-{{ edda_ap_version }}-{{ lookup('vars', module + '_classifier') }}.zip"
         gd_image_url: "{{ gv_repo_url }}/com/line/bank/{{ edda_ap_artifactid }}/{{ edda_ap_version }}/{{ gd_image_filename }}"
-        gd_image_path: "{{ edda_ap_dir }}/{{ gd_image_filename }}"
-        gd_image_dest_path: "{{ edda_ap_dir }}"
-      when: edda_ap_installation[host_name]|default(false)|bool == true
+        gd_image_dest_path: "{{ lookup('vars', module + '_dir') }}/{{ edda_ap_version }}"
+        gd_image_path: "{{ gd_image_dest_path }}/{{ gd_image_filename }}"
 
-    - name: "Remove golden image zip"
-      file:
-        path: "{{ edda_ap_dir }}/{{ edda_ap_artifactid }}-{{ edda_ap_version }}.zip"
-        state: absent
-      when: edda_ap_installation[host_name]|default(false)|bool == true
-
-    - name: Change owner of fec-edda & fec-edda-web
-      file:
-        path: "{{ lookup('vars', package + '_dir') }}"
-        owner: "{{ lookup('vars', package + '_owner').user }}"
-        group: "{{ lookup('vars', package + '_owner').group }}"
-        recurse: yes
-      loop_control:
-        loop_var: package
-      loop: "{{ package_list }}"
-      when: lookup('vars', package + '_installation')[host_name]|default(false)|bool == true
-
-  # zip 同時含 fec-edda、fec-edda-web，解壓後再依目錄 chown
   become: yes
+  become_user: "{{ lookup('vars', module + '_owner').user }}"

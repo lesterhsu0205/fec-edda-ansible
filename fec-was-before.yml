@@ -6,13 +6,36 @@
     - "vars/global/all.yml"
     - "vars/sys_common/fec.yml"
     - "vars/env/{{ site }}{{ env }}/{{ site }}{{ env }}-fec-was.yml"
-  vars:
-    lbaction: "unmount"  
-  
+    - "vars/vault/vault_token.yml"
+    - "vars/vault/{{ site }}{{ env }}-fec-secrets.yml"
+    
   roles:
+    - name: Install FEC base
+      role: "fec_base"
+      vars:
+        install_step: "{{ step_before }}"
+
+    - name: Install fec-edda
+      role: "fec"
+      vars:
+        module: "{{ edda }}"
+        install_step: "{{ step_before }}"
+      when: edda_installation[host_name]|default(false)|bool == true
+
+    - name: Install fec-edda-web
+      role: "fec"
+      vars:
+        module: "{{ edda_web }}"
+        install_step: "{{ step_before }}"
+      when: edda_web_installation[host_name]|default(false)|bool == true
+  
     - name: Load balancer
       role: "loadbalancer"
-      
+      vars:
+        lbaction: "unmount"
+        pause_wait: true
+        pause_mins: "{% if env == 'prd' %}3{% else %}1{% endif %}"
+        
     - name: Control systemd
       role: "systemd"
       vars:

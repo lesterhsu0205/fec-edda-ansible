@@ -1,0 +1,57 @@
+---
+- tags:
+  - always
+  block:
+    - name: Check service status before proceeding
+      shell: "systemctl is-active {{ lookup('vars', service + '_service') }}"
+      register: service_status
+      changed_when: false
+      failed_when: false
+      loop_control:
+        loop_var: service
+      loop: "{{ service_list }}"
+      when: lookup('vars', service + '_installation')[host_name]|default(false)|bool == true
+
+    - name: Collect active services
+      set_fact:
+        active_services: "{{ service_status.results | selectattr('stdout', 'defined') | selectattr('stdout', 'equalto', 'active') | map(attribute='service') | list }}"
+
+    - name: Disable hc file
+      shell: "sudo {{ edda_scripts_dir }}/healthcheck.sh -action disable"
+      when:
+        - active_services | length > 0
+        - lbaction == "unmount"
+
+    - name: Enable hc file
+      shell: "sudo {{ edda_scripts_dir }}/healthcheck.sh -action enable"
+      when:
+        - active_services | length > 0
+        - lbaction == "mount"
+
+    - name: Pause {{ pause_mins }} mins to wait connection close
+      pause:
+        minutes: "{{ pause_mins }}"
+      when:
+        - lbaction == "unmount"
+        - pause_wait|default(false)|bool == true
+        - pause_mins is defined
+
+    - name: Pause 1 mins to wait service started
+      pause:
+        minutes: 1
+      when:
+        - lbaction == "mount"
+        - active_services | length > 0
+
+    - name: Verify hc
+      include_role:
+        name: lbtw.cid_utils.commons
+        tasks_from: "verify_hc.yml"
+      vars:
+        hc_url: "{{ lookup('vars', service + '_hc_url') }}"
+        expected_code: "{{ 200 if lbaction == 'mount' else 404 }}"
+      loop_control:
+        loop_var: service
+      loop: "{{ active_services }}"
+
+  become: yes

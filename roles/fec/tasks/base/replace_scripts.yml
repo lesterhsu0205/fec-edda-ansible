@@ -3,7 +3,6 @@
 # Parameters
 #################################################################
 # target_dir: Path of scripts
-# fecadmin : fecadmin info
 
 - name: Replace scripts
   block:
@@ -16,8 +15,6 @@
       template:
         src: "scripts/{{ script }}.j2"
         dest: "{{ target_dir }}/{{ script }}"
-        owner: "{{ fecadmin.user }}"
-        group: "{{ fecadmin.group }}"
         mode: 0754
       loop_control:
         loop_var: script

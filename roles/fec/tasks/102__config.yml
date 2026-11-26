@@ -3,19 +3,10 @@
 - tags:
   - config
   block:
-    - name: Replace scripts
-      include_tasks: "base/replace_scripts.yml"
+    - name: Replace config
+      include_tasks: "base/replace_config_{{ module }}.yml"
       vars:
-        target_dir: "{{ edda_scripts_dir }}"
-      when: scripts_installation[host_name]|default(false)|bool == true
-
-    - name: Replace {{ package }} setting
-      include_tasks: "base/replace_config_{{ package }}.yml"
-      vars:
-        target_dir: "{{ lookup('vars', package + '_dir') }}"
-      loop_control:
-        loop_var: package
-      loop: "{{ package_list }}"
-      when: lookup('vars', package + '_installation')[host_name]|default(false)|bool == true
+        target_dir: "{{ lookup('vars', module + '_dir') }}/{{ edda_ap_version }}"
 
   become: yes
+  become_user: "{{ lookup('vars', module + '_owner').user }}"

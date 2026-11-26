@@ -1,0 +1,3 @@
+---
+# playbook 依 module 各呼叫一次（傳入不同 module），須允許重複執行
+allow_duplicates: true

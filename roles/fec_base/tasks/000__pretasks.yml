@@ -1,0 +1,66 @@
+---
+
+- tags:
+  - pretasks
+  block:
+    - name: OS pretasks to create group and user
+      include_role:
+        name: lbtw.cid_utils.commons
+        tasks_from: "account.yml"
+      vars:
+        user_list:
+          - "{{ fecadmin }}"
+          - "{{ webadmin }}"
+          - "{{ keystore }}"
+
+    - name: pretask to create base & logs directories
+      include_role:
+        name: lbtw.cid_utils.commons
+        tasks_from: "create_directories.yml"
+      vars:
+        user: "{{ fecadmin }}"
+        permission: "755"
+        directory_list:
+          - "{{ edda_ap_dir }}"
+          - "{{ edda_ap_release_dir }}"
+          - "{{ edda_ap_backup_dir }}"
+          - "{{ edda_ap_rollback_dir }}"
+          - "{{ edda_ap_logs_dir }}"
+          - "{{ edda_scripts_dir }}"
+          - "{{ edda_hc_dir }}"
+
+    # 上層目錄屬 fecadmin，由 root 先建好各 module 自己的目錄並指定 owner，
+    # 之後 role fec 以各 module 的 owner 在其中寫入
+    - name: pretask to create module directories
+      include_role:
+        name: lbtw.cid_utils.commons
+        tasks_from: "create_directories.yml"
+      vars:
+        user: "{{ lookup('vars', module + '_owner') }}"
+        permission: "755"
+        directory_list:
+          - "{{ lookup('vars', module + '_dir') }}"
+          - "{{ lookup('vars', module + '_ln') | dirname }}"
+          - "{{ lookup('vars', module + '_backup_dir') }}"
+          - "{{ lookup('vars', module + '_rollback_dir') }}"
+          - "{{ lookup('vars', module + '_log_dir') }}"
+      loop_control:
+        loop_var: module
+      loop: "{{ module_list }}"
+      when: lookup('vars', module + '_installation')[host_name]|default(false)|bool == true
+
+    # 版本目錄之外、隨 module 備份 / 還原的檔案（edda：scripts；edda_web：nginx.conf）
+    - name: pretask to create others backup & rollback directories
+      include_role:
+        name: lbtw.cid_utils.commons
+        tasks_from: "create_directories.yml"
+      vars:
+        user: "{{ lookup('vars', module + '_owner') }}"
+        permission: "755"
+        directory_list: "{{ lookup('vars', module + '_others_dirs') }}"
+      loop_control:
+        loop_var: module
+      loop: "{{ module_list }}"
+      when: lookup('vars', module + '_installation')[host_name]|default(false)|bool == true
+
+  become: yes

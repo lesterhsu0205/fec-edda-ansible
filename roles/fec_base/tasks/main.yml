@@ -1,0 +1,17 @@
+---
+# 需要 root 的部分：建帳號、建立各 module 的目錄（建立時即指定 owner）、註冊 systemd service。
+# 各 module 的檔案操作在 role fec，以該 module 的 owner 執行。
+
+- block:
+    - name: Pretasks
+      include_tasks: 000__pretasks.yml
+      tags: always
+  when:
+    - ( install_step == step_before and install_mode == mode_minimal_downtime ) or ( install_step == step_deploy and install_mode == mode_normal )
+
+- block:
+    - name: Extratask
+      include_tasks: 200__extratasks.yml
+      tags: always
+  when:
+    - install_step == step_deploy

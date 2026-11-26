@@ -25,13 +25,13 @@ set -euo pipefail
 # ============================================================================
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-RUN_BASE="{{ edda_dir }}"
+RUN_BASE="{{ edda_ln }}"
 PID_FILE="${RUN_BASE}/fec-edda-api.pid"
 
 # JDK 路徑搜尋列表
 JDK_PATHS=(
     "${JAVA_HOME:-}"
-    "{{ edda_dir }}/jdk/java-21-openjdk-21.0.9.0.10-1.portable.jdk.x86_64"
+    "{{ edda_ln }}/jdk/java-21-openjdk-21.0.9.0.10-1.portable.jdk.x86_64"
     "/usr/lib/jvm/java-21-openjdk"
     "/Library/Java/JavaVirtualMachines/jdk-21.jdk/Contents/Home"
 )
@@ -151,7 +151,7 @@ ARG_ENV="${1:-}"
 # 每台主機只放單一環境的機密檔；dev／本機開發不需要此檔
 # ============================================================================
 
-SECRETS_DIR="{{ edda_dir }}/config"
+SECRETS_DIR="{{ edda_ln }}/config"
 
 # 偵測舊版命名，要求改名（避免靜默忽略造成誤判）
 if [[ -f "${SECRETS_DIR}/fec-edda-secrets.env" ]]; then
@@ -273,7 +273,7 @@ case $ENVIRONMENT in
         export FEC_TXN_TRUST_STORE_PASSWORD="${{ '{' ~ edda_secret_prefix }}_KEYSTORE_PASSWORD}"
 
         # i18n 訊息檔案（外部路徑，支援不重啟 reload）
-        export FEC_I18N_PATH="file:{{ edda_dir }}/config/i18n/messages"
+        export FEC_I18N_PATH="file:{{ edda_ln }}/config/i18n/messages"
 
         # LB 健康檢查開關檔（存在時 /actuator/health 回 OUT_OF_SERVICE，由 healthcheck.sh 切換）
         export FEC_HC_DISABLED_FILE="{{ edda_api_hc_file }}"
@@ -293,7 +293,7 @@ case $ENVIRONMENT in
         export SERVER_PORT={{ edda_api_port }}
 
         # 應用程式 JAR 檔案
-        APP_JAR="$(ls {{ edda_dir }}/lib/bs011.fec.edda.api*.jar 2>/dev/null | head -n 1)"
+        APP_JAR="$(ls {{ edda_ln }}/lib/bs011.fec.edda.api*.jar 2>/dev/null | head -n 1)"
 
         # JVM 參數
         JVM_OPTS="{{ edda_api_config.jvm_opts }}"

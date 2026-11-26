@@ -1,21 +1,33 @@
 ---
+#################################################################
+# Parameters
+#################################################################
+# module: module name（edda / edda_web），由 playbook 帶入；
+#         各 task 以 become_user 切成該 module 的 owner（<module>_owner）執行
 
-- name: Tasks before installation
-  include_tasks: 000__pretasks.yml
-  tags: always
+- block:
+    - name: Pretasks
+      include_tasks: 000__pretasks.yml
+      tags: always
 
-- name: Backup 
-  include_tasks: 100__backup.yml
-  tags: always
+    - name: Backup
+      include_tasks: 100__backup.yml
+      tags: always
 
-- name: Deploy 
-  include_tasks: 101__deploy.yml
-  tags: always
+    - name: Deploy
+      include_tasks: 101__deploy.yml
+      tags: always
 
-- name: Config 
-  include_tasks: 102__config.yml
-  tags: always
+    - name: Config
+      include_tasks: 102__config.yml
+      tags: always
+  when:
+    - ( install_step == step_before and install_mode == mode_minimal_downtime ) or ( install_step == step_deploy and install_mode == mode_normal )
 
-- name: Tasks after installation 
-  include_tasks: 200__extra_tasks.yml
-  tags: always
+- block:
+    - name: Symlink
+      include_tasks: 103__symlink.yml
+      tags: always
+
+  when:
+    - install_step == step_deploy

@@ -1,4 +1,10 @@
 ---
-- name: Rollback
-  include_tasks: 100__rollback.yml
-  tags: always
+#################################################################
+# Parameters
+#################################################################
+# module: module name（edda / edda_web），由 playbook 帶入
+
+- block:
+  - name: Rollback FEC
+    include_tasks: 100__rollback.yml
+    tags: always

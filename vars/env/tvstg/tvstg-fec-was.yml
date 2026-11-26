@@ -1,10 +1,6 @@
 # =========== fec environment variables ===========
 gv_env_name: "stg"
 
-# Setup for manual execute command, or cid in jira flow will bring ap_version from ci ticket
-edda_ap_history:
-  - "0.0.1"
-
 ################################################################################
 #  Installation flag                                                           #
 ################################################################################

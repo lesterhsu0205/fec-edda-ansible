@@ -1,10 +1,6 @@
 # =========== fec environment variables ===========
 gv_env_name: "prd"
 
-# Setup for manual execute command, or cid in jira flow will bring ap_version from ci ticket
-edda_ap_history:
-  - "0.0.1"
-
 # Overwrite repository setting in all.yml for production
 # Remember MUST save golden image into PRD repo
 gv_repo_url: "https://repos.linebank.com.tw:8082/artifactory/golden-image-prd-release"

@@ -6,15 +6,17 @@
     - "vars/global/all.yml"
     - "vars/sys_common/fec.yml"
     - "vars/env/{{ site }}{{ env }}/{{ site }}{{ env }}-fec-was.yml"
-  vars:
-    lbaction: "mount"  
-  
+    - "vars/vault/vault_token.yml"
+    - "vars/vault/{{ site }}{{ env }}-fec-secrets.yml"
+
   roles:
     - name: Control systemd
       role: "systemd"
       vars:
         action: "started"
       when: "systemd_control|default(false)|bool == true"
-  
+
     - name: Load balancer
       role: "loadbalancer"
+      vars:
+        lbaction: "mount"

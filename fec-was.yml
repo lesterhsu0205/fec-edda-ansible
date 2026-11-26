@@ -9,8 +9,22 @@
     - "vars/vault/vault_token.yml"
     - "vars/vault/{{ site }}{{ env }}-fec-secrets.yml"
     
-  roles:   
-    - name: Install fec
+  roles: 
+    - name: Install FEC base
+      role: "fec_base"
+      vars:
+        install_step: "{{ step_deploy }}"
+
+    - name: Install fec-edda
       role: "fec"
-      when:
-        - restart_only|default(false)|bool == false
+      vars:
+        module: "{{ edda }}"
+        install_step: "{{ step_deploy }}"
+      when: edda_installation[host_name]|default(false)|bool == true
+
+    - name: Install fec-edda-web
+      role: "fec"
+      vars:
+        module: "{{ edda_web }}"
+        install_step: "{{ step_deploy }}"
+      when: edda_web_installation[host_name]|default(false)|bool == true

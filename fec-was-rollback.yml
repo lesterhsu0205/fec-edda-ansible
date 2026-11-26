@@ -6,8 +6,18 @@
     - "vars/global/all.yml"
     - "vars/sys_common/fec.yml"
     - "vars/env/{{ site }}{{ env }}/{{ site }}{{ env }}-fec-was.yml"
+    - "vars/vault/vault_token.yml"
+    - "vars/vault/{{ site }}{{ env }}-fec-secrets.yml"
+
   roles:
-    - name: Rollback 
+    - name: Rollback fec-edda
       role: "rollback"
-      when:
-        - restart_only|default(false)|bool == false
+      vars:
+        module: "{{ edda }}"
+      when: edda_installation[host_name]|default(false)|bool == true
+
+    - name: Rollback fec-edda-web
+      role: "rollback"
+      vars:
+        module: "{{ edda_web }}"
+      when: edda_web_installation[host_name]|default(false)|bool == true

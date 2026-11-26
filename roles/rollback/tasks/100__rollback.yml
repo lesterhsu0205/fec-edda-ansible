@@ -1,55 +1,55 @@
+---
+#################################################################
+# Parameters
+#################################################################
+# module: module name，由 playbook 帶入
+
 - tags:
   - rollback
   block:
-    - name: Rollback fec-edda & fec-edda-web
+    # 同 win_commons rollback.yml：.latest_backup 為 symlink 表示上次部署的是新版號，切回連結即可；
+    # 否則為同版號重佈（版本目錄內容已搬到備份），從備份還原
+    - name: Read .latest_backup
+      shell: "cat {{ lookup('vars', module + '_backup_dir') }}/.latest_backup"
+      register: latest_backup
+      changed_when: false
+
+    - name: Rollback symlink
+      include_role:
+        name: lbtw.cid_utils.commons
+        tasks_from: "rollback_symlink.yml"
+      vars:
+        symlink_readme_file: "{{ lookup('vars', module + '_dir') }}/.latest_symlink_path"
+        symlink_path: "{{ lookup('vars', module + '_ln') }}"
+      when: latest_backup.stdout == 'symlink'
+
+    - name: Rollback backup
       include_role:
         name: lbtw.cid_utils.commons
         tasks_from: "rollback_from_copy.yml"
       vars:
-        rollback_src: "{{ lookup('vars', package + '_dir') }}"
-        rollback_dest: "{{ lookup('vars', package + '_rollback_dir') }}"
+        rollback_src: "{{ lookup('vars', module + '_dir') }}/{{ edda_ap_version }}"
+        rollback_dest: "{{ lookup('vars', module + '_rollback_dir') }}"
         rollback_dest_permission: "755"
-        rollback_name: "{{ package }}_{{ edda_ap_rollback_version }}"
-        rollback_user: "{{ lookup('vars', package + '_owner') }}"
-        backup_path: "{{ lookup('vars', package + '_backup_dir') }}"
-      loop_control:
-        loop_var: package
-      loop: "{{ package_list }}"
-      when: lookup('vars', package + '_installation')[host_name]|default(false)|bool == true
-
-    - name: Rollback nginx.conf
-      include_role:
-        name: lbtw.cid_utils.commons
-        tasks_from: "rollback_from_copy.yml"
-      vars:
-        rollback_src: "{{ nginx_conf_dir }}/nginx.conf"
-        rollback_dest: "{{ edda_ap_rollback_dir }}/nginx"
-        rollback_dest_permission: "755"
-        rollback_name: "nginx_{{ edda_ap_rollback_version }}"
-        rollback_user: "{{ webadmin }}"
-        backup_path: "{{ edda_ap_backup_dir }}/nginx"
-      when: edda_web_installation[host_name]|default(false)|bool == true
-
-    - name: Initialize list for scripts
-      set_fact:
-        others:
-          - "scripts"
+        rollback_name: "{{ edda_ap_rollback_version }}"
+        rollback_user: "{{ lookup('vars', module + '_owner') }}"
+        backup_path: "{{ lookup('vars', module + '_backup_dir') }}"
+      when: latest_backup.stdout != 'symlink'
 
     - name: Rollback others
       include_role:
         name: lbtw.cid_utils.commons
         tasks_from: "rollback_from_copy.yml"
       vars:
-        rollback_src: "{{ edda_ap_dir }}/{{ other }}"
-        rollback_dest: "{{ edda_ap_rollback_dir }}/{{ other }}"
+        rollback_src: "{{ other.src }}"
+        rollback_dest: "{{ edda_ap_rollback_dir }}/{{ other.name }}"
         rollback_dest_permission: "755"
-        rollback_name: "{{ other }}_{{ edda_ap_rollback_version }}"
-        rollback_user: "{{ fecadmin }}"
-        backup_path: "{{ edda_ap_backup_dir }}/{{ other }}"
+        rollback_name: "{{ other.name }}_{{ edda_ap_rollback_version }}"
+        rollback_user: "{{ lookup('vars', module + '_owner') }}"
+        backup_path: "{{ edda_ap_backup_dir }}/{{ other.name }}"
       loop_control:
         loop_var: other
-      loop: "{{ others }}"
-      when: lookup('vars', other + '_installation')[host_name]|default(false)|bool == true
+      loop: "{{ lookup('vars', module + '_others') }}"
 
-  # fec-edda / fec-edda-web 擁有者不同，以 root 還原
   become: yes
+  become_user: "{{ lookup('vars', module + '_owner').user }}"

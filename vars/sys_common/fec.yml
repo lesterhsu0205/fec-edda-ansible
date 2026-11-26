@@ -1,33 +1,32 @@
 # =========== fec system variables ===========
-dept_code: "bs011"
-system_code: "fec"
-gv_env_type: "linux"
-
-cd_account: "lbadm"
-
 edda_ap_artifactid: "bs011.fec.assembly"
 
 timestamp: "{{ ansible_date_time.iso8601_basic_short }}"
 
-edda_ap_version: "{{ edda_ap_history | last }}"
-edda_ap_backup_version: "{{ edda_ap_version }}-{{ timestamp }}"
+# edda_ap_version: "from jira"
 edda_ap_rollback_version: "{{ edda_ap_version }}-{{ timestamp }}"
 
 # N + 1
 keep_previous: 3
 
+# enum of steps
+step_before: "before"
+step_deploy: "deploy"
+
+# enum of deploy mode : normal, minimal_downtime
+# Rollback MUST setup as mode_normal 
+# Deploy same version also MUST setup as mode_normal 
 install_mode: "{{ mode_normal }}"
 
+# steps : before, deploy, after
+# mode_normal: download & deploy at step_deploy, 
+# mode_minimal_downtime: download & deploy at step_before
 mode_normal: "normal"
 mode_minimal_downtime: "minimal_downtime"
-mode_patch: "patch"
-mode_grayrelease: "grayrelease"
 
-lb_mount: "mount"
-lb_unmount: "unmount"
-
-# golden image 解壓目錄（zip 內含 fec-edda/、fec-edda-web/ 兩個頂層目錄）
 edda_ap_dir: "{{ gv_sw_dir }}/linebank"
+# 各版本實體目錄的上層：<edda_ap_release_dir>/<module>/<version>
+edda_ap_release_dir: "{{ edda_ap_dir }}/release"
 edda_ap_backup_dir: "{{ gv_backup_dir }}/linebank"
 edda_ap_rollback_dir: "{{ gv_rollback_dir }}/linebank"
 edda_ap_logs_dir: "{{ gv_logs_dir }}/linebank"
@@ -51,8 +50,6 @@ fecadmin:
   group: fec
   group_id: 422
   user_home: "/home/fecadmin"
-  nofile: 65535
-  nproc: 65535
 
 webadmin:
   user: webadmin
@@ -76,25 +73,33 @@ user_group:
   - name: webadmin
     groups: key
 
-# =========== Package（golden image 內的頂層目錄）===========
+# =========== Module（golden image 內的頂層目錄）===========
 edda: "edda"
 edda_web: "edda_web"
 
-package_list:
+module_list:
   - "{{ edda }}"
   - "{{ edda_web }}"
 
-edda_dir: "{{ edda_ap_dir }}/fec-edda"
-edda_web_dir: "{{ edda_ap_dir }}/fec-edda-web"
+# Deploy path（版本實體目錄為 <module>_dir/<version>）
+edda_dir: "{{ edda_ap_release_dir }}/fec-edda"
+edda_web_dir: "{{ edda_ap_release_dir }}/fec-edda-web"
+
+# golden image classifier（zip 檔名 <artifactid>-<version>-<classifier>.zip，須符合 JFrog 命名規則，
+# 與 ../fec-edda 的 build-<classifier>.xml 的 <id> 一致）
+edda_classifier: "edda"
+edda_web_classifier: "web"
+
+# Soft link（執行期固定路徑，切版號只換連結目標）
+# 切連結需對連結所在目錄有寫入權限：edda_ap_dir 屬 fecadmin，web 的連結因此放在 webadmin 的 web/ 底下
+edda_ln: "{{ edda_ap_dir }}/fec-edda"
+edda_web_ln: "{{ edda_ap_dir }}/web/fec-edda-web"
 
 edda_owner: "{{ fecadmin }}"
 edda_web_owner: "{{ webadmin }}"
 
-# 任一 package 有裝即視為本主機需安裝（golden image 下載解壓、daemon_reload）
+# 任一 module 有裝即視為本主機需安裝（daemon_reload）
 edda_ap_installation: "{{ { host_name: (edda_installation[host_name]|default(false)|bool or edda_web_installation[host_name]|default(false)|bool) } }}"
-
-# scripts（healthcheck.sh）會操作全部 module，跟隨 edda_ap_installation
-scripts_installation: "{{ edda_ap_installation }}"
 
 # Backup path
 edda_backup_dir: "{{ edda_ap_backup_dir }}/fec-edda"
@@ -106,19 +111,37 @@ edda_web_rollback_dir: "{{ edda_ap_rollback_dir }}/fec-edda-web"
 edda_log_dir: "{{ edda_ap_logs_dir }}/fec-edda"
 edda_web_log_dir: "{{ edda_ap_logs_dir }}/fec-edda-web/nginx"
 
-# =========== Module（systemd 服務單位）===========
+# 版本目錄之外、隨 module 以其 owner 備份 / 還原的檔案（task：collection 的備份方式）
+# scripts（healthcheck.sh）會操作全部 service，歸 edda（fec-edda-web 一定與 fec-edda-api 同機部署）
+edda_others:
+  - name: "scripts"
+    src: "{{ edda_scripts_dir }}"
+    task: "backup_mv.yml"
+edda_web_others:
+  - name: "nginx"
+    src: "{{ nginx_conf_dir }}/nginx.conf"
+    task: "backup_mv_file.yml"
+
+edda_others_dirs:
+  - "{{ edda_ap_backup_dir }}/scripts"
+  - "{{ edda_ap_rollback_dir }}/scripts"
+edda_web_others_dirs:
+  - "{{ edda_ap_backup_dir }}/nginx"
+  - "{{ edda_ap_rollback_dir }}/nginx"
+
+# =========== Service（systemd 服務單位）===========
 edda_api: "edda_api"
 edda_txn: "edda_txn"
 edda_batch: "edda_batch"
 edda_web_app: "edda_web"
 
-module_list:
+service_list:
   - "{{ edda_api | lower }}"
   - "{{ edda_txn | lower }}"
   - "{{ edda_batch | lower }}"
   - "{{ edda_web_app | lower }}"
 
-# module 跟隨所屬 package 安裝（fec-edda 三模組同上同下）；edda_web 與 package 同名，直接沿用
+# service 跟隨所屬 module 安裝（fec-edda 三個 service 同上同下）；edda_web 與 module 同名，直接沿用
 edda_api_installation: "{{ edda_installation }}"
 edda_txn_installation: "{{ edda_installation }}"
 edda_batch_installation: "{{ edda_installation }}"

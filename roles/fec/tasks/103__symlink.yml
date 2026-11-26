@@ -1,0 +1,23 @@
+---
+
+- tags:
+  - symlink
+  block:
+    - name: Create or replace symlink
+      include_role:
+        name: lbtw.cid_utils.commons
+        tasks_from: "replace_symlink.yml"
+      vars:
+        symlink_path: "{{ lookup('vars', module + '_ln') }}"
+        gd_image_dest_path: "{{ lookup('vars', module + '_dir') }}/{{ edda_ap_version }}"
+        symlink_readme_file: "{{ lookup('vars', module + '_dir') }}/.latest_symlink_path"
+
+    - name: Link nginx html to fec-edda-web
+      file:
+        src: "{{ edda_web_ln }}"
+        dest: "{{ nginx_html_dir }}/fec-edda"
+        state: link
+      when: module == edda_web
+
+  become: yes
+  become_user: "{{ lookup('vars', module + '_owner').user }}"

@@ -3,7 +3,6 @@
 # Parameters
 #################################################################
 # target_dir: Path of fec-edda
-# fecadmin : fecadmin info
 
 - name: Replace settings
   block:
@@ -32,8 +31,6 @@
       template:
         src: "edda/bin/{{ script }}.j2"
         dest: "{{ target_dir }}/bin/{{ script }}"
-        owner: "{{ fecadmin.user }}"
-        group: "{{ fecadmin.group }}"
         mode: 0754
       loop_control:
         loop_var: script
@@ -43,7 +40,10 @@
       template:
         src: "edda/config/fec-edda-secrets.env.j2"
         dest: "{{ target_dir }}/config/fec-edda-secrets.{{ gv_env_name }}.env"
-        owner: "{{ fecadmin.user }}"
-        group: "{{ fecadmin.group }}"
         mode: 0600
       no_log: true
+
+    - name: Replace scripts
+      include_tasks: "base/replace_scripts.yml"
+      vars:
+        target_dir: "{{ edda_scripts_dir }}"
