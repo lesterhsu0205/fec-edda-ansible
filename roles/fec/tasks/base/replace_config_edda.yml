@@ -31,7 +31,7 @@
       template:
         src: "edda/bin/{{ script }}.j2"
         dest: "{{ target_dir }}/bin/{{ script }}"
-        mode: 0754
+        mode: 0744
       loop_control:
         loop_var: script
       loop: "{{ script_list }}"
