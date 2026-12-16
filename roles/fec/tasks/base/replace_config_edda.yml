@@ -36,6 +36,13 @@
         loop_var: script
       loop: "{{ script_list }}"
 
+    # zip 不含 config/（fec-edda build-edda.xml 未打包）
+    - name: Create config directory
+      file:
+        path: "{{ target_dir }}/config"
+        state: directory
+        mode: 0755
+
     - name: Generate fec-edda-secrets.{{ gv_env_name }}.env
       template:
         src: "edda/config/fec-edda-secrets.env.j2"
